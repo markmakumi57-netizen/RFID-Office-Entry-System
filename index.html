@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>RFID Office Entry System - Output & Manager Dashboard</title>
+<style>
+:root {
+--bg: #0f172a;
+--card: #1e293b;
+--text: #f8fafc;
+--muted: #94a3b8;
+--granted: #16a34a;
+--denied: #dc2626;
+--border: #334155;
+}
+
+* {
+box-sizing: border-box;
+font-family: Arial, Helvetica, sans-serif;
+}
+
+body {
+margin: 0;
+padding: 24px;
+background: var(--bg);
+color: var(--text);
+}
+
+h1, h2, h3 {
+margin-top: 0;
+}
+
+.header {
+display: flex;
+justify-content: space-between;
+align-items: center;
+flex-wrap: wrap;
+gap: 12px;
+margin-bottom: 20px;
+padding-bottom: 14px;
+border-bottom: 1px solid var(--border);
+}
+
+.subtitle {
+color: var(--muted);
+font-size: 0.95rem;
+}
+
+.controls button {
+padding: 10px 14px;
+border: none;
+border-radius: 8px;
+font-weight: bold;
+cursor: pointer;
+margin-left: 8px;
+margin-top: 6px;
+}
+
+.btn-valid {
+background: var(--granted);
+color: #ffffff;
+}
+
+.btn-denied {
+background: var(--denied);
+color: #ffffff;
+}
+
+.btn-secondary {
+background: #475569;
+color: #ffffff;
+}
+
+/* Manager Alert Banner for Unauthorized Entry */
+#alert-banner {
+display: none;
+background: #7f1d1d;
+border: 2px solid #ef4444;
+color: #fecaca;
+padding: 14px 18px;
+border-radius: 10px;
+margin-bottom: 20px;
+justify-content: space-between;
+align-items: center;
+gap: 12px;
+}
+
+#alert-banner.visible {
+display: flex;
+}
+
+.layout {
+display: grid;
+grid-template-columns: 1fr 1.6fr;
+gap: 20px;
+}
+
+@media (max-width: 900px) {
+.layout {
+grid-template-columns: 1fr;
+}
+}
+
+.card {
+background: var(--card);
+border: 1px solid var(--border);
+border-radius: 12px;
+padding: 20px;
+}
+
+/* Entry Status Output */
+.status-box {
+border-radius: 10px;
+padding: 24px;
+text-align: center;
+background: #0f172a;
+border: 2px solid var(--border);
+margin-bottom: 18px;
+}
+
+.status-box.granted {
+border-color: var(--granted);
+background: rgba(22, 163, 74, 0.16);
+}
+
+.status-box.denied {
+border-color: var(--denied);
+background: rgba(220, 38, 38, 0.18);
+}
+
+.status-label {
+font-size: 1.75rem;
+font-weight: bold;
+margin-bottom: 8px;
+}
+
+.status-info {
+color: var(--muted);
+font-size: 0.95rem;
+}
+
+/* Captured Camera Image Area */
+.image-frame {
+width: 100%;
+height: 200px;
+background: #0b1120;
+border: 1px dashed var(--border);
+border-radius: 8px;
+display: flex;
+align-items: center;
+justify-content: center;
+text-align: center;
+padding: 12px;
+color: var(--muted);
+overflow: hidden;
+}
+
+.image-frame img {
+width: 100%;
+height: 100%;
+object-fit: cover;
+}
+
+/* Entry Logs Table */
+table {
+width: 100%;
+border-collapse: collapse;
+margin-top: 8px;
+}
+
+th, td {
+text-align: left;
+padding: 10px 12px;
+border-bottom: 1px solid var(--border);
+font-size: 0.92rem;
+}
+
+th {
+color: var(--muted);
+}
+
+.badge {
+padding: 4px 10px;
+border-radius: 999px;
+font-size: 0.78rem;
+font-weight: bold;
+}
+
+.badge-granted {
+background: rgba(22, 163, 74, 0.25);
+color: #86efac;
+}
+
+.badge-denied {
+background: rgba(220, 38, 38, 0.25);
+color: #fca5a5;
+}
+</style>
+</head>
+<body>
+<div class="header">
+<div>
+<h1>RFID Office Entry System — Output & Manager Dashboard</h1>
+<div class="subtitle">Output and User Interaction Module (Mark Mervyn Makumi)</div>
+</div>
+<div class="controls">
+<button class="btn-valid" onclick="testValidAccess()">Test Valid Card</button>
+<button class="btn-denied" onclick="testUnauthorizedAccess()">Test Unauthorized Card</button>
+<button class="btn-secondary" onclick="clearAlert()">Dismiss Alert</button>
+</div>
+</div>
+
+<!-- Unauthorized Access Alert for Manager -->
+<div id="alert-banner">
+<div>
+<strong>MANAGER ALERT — UNAUTHORIZED ACCESS:</strong>
+<span id="alert-text">An unauthorized RFID card was scanned.</span>
+</div>
+<button class="btn-secondary" onclick="clearAlert()">Acknowledge</button>
+</div>
+
+<div class="layout">
+<!-- Left Panel: Entry Status & Camera Capture -->
+<div class="card">
+<h2>Entry Status Output</h2>
+<div id="status-box" class="status-box">
+<div id="status-label" class="status-label">READY</div>
+<div id="status-info" class="status-info">Waiting for RFID card scan...</div>
+</div>
+
+<h3>Captured Entry Image</h3>
+<div id="image-frame" class="image-frame">
+No image captured yet
+</div>
+</div>
+
+<!-- Right Panel: Manager Entry Logs -->
+<div class="card">
+<h2>Entry Logs</h2>
+<table>
+<thead>
+<tr>
+<th>Time</th>
+<th>Card / Employee</th>
+<th>Result</th>
+<th>Message</th>
+</tr>
+</thead>
+<tbody id="log-table-body"></tbody>
+</table>
+</div>
+</div>
+
+<script>
+// Backend / Python integration hook:
+// Pass an object with:
+// {
+// status: "GRANTED" | "DENIED",
+// cardUid: "A1B2C3D4",
+// employeeName: "Jane Doe" | "Unknown",
+// message: "Access granted" | "Unauthorized card",
+// imageUrl: "optional/path/or/url.jpg",
+// timestamp: "12:45:00"
+// }
+function recordEntryAttempt(data) {
+const time = data.timestamp || new Date().toLocaleTimeString();
+const granted = data.status === "GRANTED";
+const person = data.employeeName || "Unknown";
+const card = data.cardUid || "N/A";
+const msg = data.message || (granted ? "Access granted" : "Access denied");
+
+const statusBox = document.getElementById("status-box");
+const statusLabel = document.getElementById("status-label");
+const statusInfo = document.getElementById("status-info");
+const imageFrame = document.getElementById("image-frame");
+const alertBanner = document.getElementById("alert-banner");
+const alertText = document.getElementById("alert-text");
+const logBody = document.getElementById("log-table-body");
+
+statusBox.className = "status-box " + (granted ? "granted" : "denied");
+statusLabel.textContent = granted ? "ACCESS GRANTED" : "ACCESS DENIED";
+statusInfo.textContent = `${person} (Card: ${card}) — ${msg}`;
+
+if (data.imageUrl) {
+imageFrame.innerHTML = `<img src="${data.imageUrl}" alt="Captured entry image" />`;
+} else {
+imageFrame.innerHTML = granted
+? `<div>Captured image placeholder for <strong>${person}</strong> at ${time}</div>`
+: `<div style="color:#fca5a5;">Unauthorized attempt snapshot placeholder at ${time}</div>`;
+}
+
+if (!granted) {
+alertText.textContent = `Card ${card} (${person}) was denied entry at ${time}.`;
+alertBanner.classList.add("visible");
+}
+
+const row = document.createElement("tr");
+row.innerHTML = `
+<td>${time}</td>
+<td>${person} (${card})</td>
+<td><span class="badge ${granted ? "badge-granted" : "badge-denied"}">${data.status}</span></td>
+<td>${msg}</td>
+`;
+logBody.prepend(row);
+}
+
+function clearAlert() {
+document.getElementById("alert-banner").classList.remove("visible");
+}
+
+function testValidAccess() {
+recordEntryAttempt({
+status: "GRANTED",
+cardUid: "EMP-101",
+employeeName: "Authorized Employee",
+message: "Card verified in database — entry allowed"
+});
+}
+
+function testUnauthorizedAccess() {
+recordEntryAttempt({
+status: "DENIED",
+cardUid: "UNAUTH-09",
+employeeName: "Unauthorized User",
+message: "Card not authorized — manager notified"
+});
+}
+</script>
+</body>
+</html>
